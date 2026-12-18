@@ -69,7 +69,7 @@ def chat_with_ai(messages):
 
 
 def main():
-
+    # JARVIS main application entry point
     print("========== JARVIS ==========")
     print("JARVIS: Hello Rishi! How can I help you?")
 
