@@ -1,0 +1,20 @@
+venv/
+**/__pycache__/
+*.pyc
+.env
+.vscode/
+
+# pytest and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*~
+
+# Personal local memory
+memory/personal.json
