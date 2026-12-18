@@ -51,6 +51,19 @@ def initialize_database():
                     ON messages (conversation_id, created_at, id);
                 """
             )
+            columns = {
+                row[1] for row in connection.execute(
+                    "PRAGMA table_info(conversation_summaries)"
+                )
+            }
+            if "summarized_through_message_id" not in columns:
+                connection.execute(
+                    """
+                    ALTER TABLE conversation_summaries
+                    ADD COLUMN summarized_through_message_id
+                        INTEGER NOT NULL DEFAULT 0
+                    """
+                )
 
 
 def _validate_conversation_id(conversation_id):
@@ -138,6 +151,80 @@ def get_messages(conversation_id):
         }
         for row in rows
     ]
+
+
+def get_conversation_summary(conversation_id):
+    _validate_conversation_id(conversation_id)
+
+    with closing(_connect()) as connection:
+        with connection:
+            _require_conversation(connection, conversation_id)
+            row = connection.execute(
+                """
+                SELECT summary, summarized_through_message_id
+                FROM conversation_summaries
+                WHERE conversation_id = ?
+                """,
+                (conversation_id,)
+            ).fetchone()
+
+    if row is None:
+        return None
+    return {
+        "summary": row[0],
+        "summarized_through_message_id": row[1]
+    }
+
+
+def save_conversation_summary(
+    conversation_id, summary, summarized_through_message_id
+):
+    _validate_conversation_id(conversation_id)
+    if not isinstance(summary, str) or not summary.strip():
+        raise ValueError("summary must be a non-empty string.")
+    if (
+        isinstance(summarized_through_message_id, bool)
+        or not isinstance(summarized_through_message_id, int)
+        or summarized_through_message_id <= 0
+    ):
+        raise ValueError(
+            "summarized_through_message_id must be a positive integer."
+        )
+
+    with closing(_connect()) as connection:
+        with connection:
+            _require_conversation(connection, conversation_id)
+            message = connection.execute(
+                """
+                SELECT 1 FROM messages
+                WHERE id = ? AND conversation_id = ?
+                """,
+                (summarized_through_message_id, conversation_id)
+            ).fetchone()
+            if message is None:
+                raise ValueError(
+                    "summary cursor must refer to a message in the "
+                    "conversation."
+                )
+            connection.execute(
+                """
+                INSERT INTO conversation_summaries (
+                    conversation_id, summary,
+                    summarized_through_message_id, updated_at
+                )
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(conversation_id) DO UPDATE SET
+                    summary = excluded.summary,
+                    summarized_through_message_id =
+                        excluded.summarized_through_message_id,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    conversation_id,
+                    summary.strip(),
+                    summarized_through_message_id
+                )
+            )
 
 
 def get_all_conversations():

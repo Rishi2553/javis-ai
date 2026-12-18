@@ -60,6 +60,23 @@ class ConversationManagerTests(unittest.TestCase):
             self.manager.active_conversation_id, conversation_id
         )
 
+    def test_active_summary_can_be_saved_and_restored(self):
+        conversation_id = self.manager.start_new_conversation("Summarized")
+        self.manager.save_user_message("Question")
+        message_id = self.manager.get_active_messages()[0]["id"]
+
+        self.assertIsNone(self.manager.get_active_summary())
+        self.manager.save_active_summary("Factual summary", message_id)
+
+        self.assertEqual(
+            self.manager.get_active_summary(),
+            {
+                "summary": "Factual summary",
+                "summarized_through_message_id": message_id
+            }
+        )
+        self.assertEqual(self.manager.active_conversation_id, conversation_id)
+
     def test_saving_without_active_conversation_raises_clear_error(self):
         for save_message in (
             self.manager.save_user_message,

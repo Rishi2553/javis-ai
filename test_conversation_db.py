@@ -1,5 +1,6 @@
 from contextlib import closing
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -129,6 +130,58 @@ class ConversationDatabaseTests(unittest.TestCase):
                     (conversation_id,)
                 ).fetchone()
             )
+
+    def test_summary_is_saved_with_its_message_cursor(self):
+        conversation_id = conversation_db.create_conversation("Summarized")
+        conversation_db.save_message(conversation_id, "user", "Question")
+        message_id = conversation_db.get_messages(conversation_id)[0]["id"]
+
+        conversation_db.save_conversation_summary(
+            conversation_id, "Factual summary", message_id
+        )
+        self.assertEqual(
+            conversation_db.get_conversation_summary(conversation_id),
+            {
+                "summary": "Factual summary",
+                "summarized_through_message_id": message_id
+            }
+        )
+
+        conversation_db.save_conversation_summary(
+            conversation_id, "Updated summary", message_id
+        )
+        self.assertEqual(
+            conversation_db.get_conversation_summary(conversation_id)[
+                "summary"
+            ],
+            "Updated summary"
+        )
+
+    def test_initialize_migrates_existing_summary_table(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database_path = Path(temporary_directory) / "legacy.sqlite"
+            with sqlite3.connect(database_path) as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE conversation_summaries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        conversation_id INTEGER NOT NULL UNIQUE,
+                        summary TEXT NOT NULL,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+
+            with patch.object(conversation_db, "DATABASE_PATH", database_path):
+                conversation_db.initialize_database()
+                with closing(conversation_db._connect()) as connection:
+                    columns = {
+                        row[1] for row in connection.execute(
+                            "PRAGMA table_info(conversation_summaries)"
+                        )
+                    }
+
+            self.assertIn("summarized_through_message_id", columns)
 
     def test_rejects_invalid_role(self):
         conversation_id = conversation_db.create_conversation("A chat")
