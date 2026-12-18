@@ -18,3 +18,11 @@ htmlcov/
 
 # Personal local memory
 memory/personal.json
+
+# SQLite databases and journal files
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
