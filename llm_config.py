@@ -1,10 +1,15 @@
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass
 class LLMConfig:
     ollama_url: str = "http://localhost:11434/api/chat"
     model: str = "qwen2.5:3b"
+    tokenizer_implementation: str = "qwen2"
+    tokenizer_json_path: Optional[str] = None
+    tokenizer_sha256: Optional[str] = None
+    tokenizer_expected_model_identity: Optional[str] = None
     model_context_capacity_tokens: int = 32768
     application_context_budget_tokens: int = 8000
     response_reserve_tokens: int = 1024
